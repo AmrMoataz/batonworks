@@ -159,6 +159,7 @@ test('a project gets the newest version as a pull request, and keeps what is its
   const branch = `baton-update-${now.slice(0, 7)}`, show = (f) => git(at('older.git'), 'show', `${branch}:${f}`)
   assert.deepEqual(git(at('older.git'), 'diff', '--name-only', 'staging', branch).split('\n'), ['.github/workflows/agent.yml', '.github/workflows/approval.yml', '.github/workflows/check.yml', 'AGENTS.md', 'skills.json'])
   assert.deepEqual(JSON.parse(show('skills.json')), { process: `process@${now}`, limits: { step: 1 }, references: { Inspo: false } })
+  assert.match(show('skills.json'), /^\{\n  "process"/)
   assert.match(show('AGENTS.md'), /^# Older\n[\s\S]*A new rule\.\n\n<!-- End of Batonworks -->\n\nOur own rule\.$/)
   assert.equal(git(dir, 'status', '--porcelain'), '') // the folder somebody works in is left alone
 })

@@ -37,7 +37,8 @@ export function addProcess(dir, commit) {
   rmSync(join(dir, 'design/player'), { recursive: true, force: true })
   cpSync(join(HERE, 'design/player'), join(dir, 'design/player'), { recursive: true })
   for (const f of ['AGENTS.md', 'README.md']) write(f, withPart(now(f, ''), `${FROM}\n\n${kit(`project/${f}`).trim()}\n\n${TO}`))
-  write('skills.json', `${JSON.stringify({ ...JSON.parse(now('skills.json', '{}')), process: `${NAME}@${commit}` }, null, 2)}\n`)
+  const { process: _, ...own } = JSON.parse(now('skills.json', '{}'))
+  write('skills.json', `${JSON.stringify({ process: `${NAME}@${commit}`, ...own }, null, 2)}\n`)
 }
 
 export async function create(folder, { name, brief, source = [] }) {
