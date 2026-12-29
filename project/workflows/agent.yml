@@ -1,0 +1,114 @@
+name: Agent
+run-name: ${{ inputs.fake && 'FAKE ' || '' }}${{ inputs.role }} on ${{ inputs.change }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      change:
+        description: Change (a folder in openspec/changes)
+        required: true
+      role:
+        description: Who starts
+        type: choice
+        options: [spec-writer, spec-reviewer, coder, code-reviewer, designer, design-reviewer, architect, architecture-reviewer, merger, planner, plan-reviewer, look-designer, look-reviewer, owner]
+        default: coder
+      chain:
+        description: Let the next agents carry on by themselves
+        type: boolean
+        default: true
+      branch:
+        description: Branch (empty means feature/<change>)
+      pick:
+        description: "Only for the role owner: the look you choose for a new project"
+        type: choice
+        options: [none, look-a, look-b, look-c]
+        default: none
+      mix:
+        description: "Only for the role owner: parts you take from another look, like: logo=look-c button=look-b"
+      note:
+        description: "Only for the role owner: what the designer must know, or with pick on none, what you want to see instead"
+      fake:
+        description: Use fake agents (tests the handover, costs no AI)
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+  actions: write
+  statuses: write
+
+# One step at a time per branch, so different changes run side by side.
+# Only one merger at a time in the whole project, so nothing is merged without being tested together with the rest.
+concurrency:
+  group: ${{ inputs.role == 'merger' && 'merger' || format('agent-{0}', inputs.branch || format('feature/{0}', inputs.change)) }}
+  queue: max
+
+jobs:
+  step:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      CHANGE: ${{ inputs.change }}
+      ROLE: ${{ inputs.role }}
+      BRANCH: ${{ inputs.branch || format('feature/{0}', inputs.change) }}
+      CHAIN: ${{ inputs.chain }}
+      FAKE: ${{ inputs.fake }}
+      OPENSPEC_TELEMETRY: 0
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.BRANCH }}
+          fetch-depth: 0
+          persist-credentials: false # the agent gets no access to GitHub
+      - uses: batonworks@version
+      - name: Bring in what others merged
+        run: |
+          BASE=$(gh pr view "$BRANCH" --json baseRefName --jq .baseRefName)
+          echo "BASE=$BASE" >> "$GITHUB_ENV"
+          git -c user.name=process -c user.email=process@agents.invalid merge --no-edit "origin/$BASE" || node "$BATON/tools/bring-in.js"
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - name: Install OpenCode
+        if: ${{ !inputs.fake && inputs.role != 'merger' && inputs.role != 'owner' }}
+        run: |
+          npm install -g @opencode/cli@2.6.7
+          mkdir -p ~/.config/opencode && cp "$BATON/tools/opencode.jsonc" ~/.config/opencode/
+      - name: Which week is it
+        run: echo "WEEK=$(date +%G-%V)" >> "$GITHUB_ENV"
+      - name: Get the list of Awwwards sites
+        if: ${{ !inputs.fake && endsWith(inputs.role, 'designer') }}
+        uses: actions/cache@v6
+        with:
+          path: ~/.awwwards-mcp
+          key: awwwards-${{ env.WEEK }}
+      - name: Build that list when it is a new week
+        if: ${{ !inputs.fake && endsWith(inputs.role, 'designer') }}
+        continue-on-error: true # a source that is down never stops the work
+        run: baton references --prepare
+      - name: The agent works
+        run: exec node "$BATON/tools/agent.js" # exec: when somebody stops the run, it hears that itself and saves what the agent has
+        env:
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          MOBBIN_API_KEY: ${{ endsWith(inputs.role, 'designer') && secrets.MOBBIN_API_KEY || '' }} # empty while Mobbin is off
+          PROJECT_ENV: ${{ secrets.PROJECT_ENV }} # the test keys of the product itself, one NAME=value per line
+          PICK: ${{ inputs.pick }}
+          MIX: ${{ inputs.mix }}
+          NOTE: ${{ inputs.note }}
+      - name: Save, report and start the next one
+        if: ${{ !failure() && hashFiles('.agent-result.json') != '' }} # also when somebody stopped the run
+        run: node "$BATON/tools/handover.js"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          STOPPED: ${{ job.status == 'cancelled' }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+      - name: Say so when a step breaks
+        if: failure()
+        run: |
+          if [ -n "$WHY" ]; then gh pr comment "$BRANCH" --body "$WHY"; exit; fi
+          gh pr comment "$BRANCH" --body "### $ROLE: this step broke, so the work has stopped
+          [See what happened](https://github.com/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID). Start it again with \`role=$ROLE\`."
+          gh pr edit "$BRANCH" --add-label owner-look
+        env:
+          GH_TOKEN: ${{ github.token }}

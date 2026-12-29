@@ -1,0 +1,12 @@
+{
+  "name": "batonworks",
+  "version": "0.1.0",
+  "description": "People and agents build a product together, and hand the work to each other.",
+  "private": true,
+  "repository": "github:AmrMoataz/batonworks",
+  "engines": { "node": ">=22" },
+  "bin": { "baton": "tools/baton.js" },
+  "files": ["tools", "!tools/*.test.js"],
+  "type": "module",
+  "scripts": { "test": "node --test \"tools/*.test.js\"" }
+}

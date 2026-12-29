@@ -1,0 +1,11 @@
+name: Batonworks
+description: Puts the process on this machine, so a project does not need its own copy. "baton" works after this, and BATON is the folder.
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      run: |
+        here=$(realpath "$GITHUB_ACTION_PATH")
+        echo "BATON=$here" >> "$GITHUB_ENV"
+        mkdir -p "$RUNNER_TEMP/bin" && ln -sf "$here/tools/baton.js" "$RUNNER_TEMP/bin/baton"
+        echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"

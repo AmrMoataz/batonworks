@@ -1,0 +1,5 @@
+{
+  "description": "The tools of the process stand on their own, also when the package.json of the product is broken.",
+  "private": true,
+  "type": "module"
+}

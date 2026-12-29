@@ -1,0 +1,22 @@
+{
+  "skills": {
+    "spec-writer": [],
+    "spec-reviewer": [],
+    "designer": ["find-references", "ui-ux-design-playbook", "motion-polish", "draw-animation"],
+    "design-reviewer": ["ui-ux-design-playbook", "unslop-anything"],
+    "coder": ["ponytail"],
+    "code-reviewer": ["ponytail-review"],
+    "architect": ["ponytail"],
+    "architecture-reviewer": [],
+    "planner": ["requirements-architect", "write-spec"],
+    "plan-reviewer": [],
+    "look-designer": ["find-references", "ui-ux-design-playbook", "motion-polish"],
+    "look-reviewer": ["ui-ux-design-playbook", "unslop-anything"]
+  },
+  "references": {
+    "Screenrove": true,
+    "Inspo": true,
+    "Awwwards": true,
+    "Mobbin": false
+  }
+}

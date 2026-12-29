@@ -1,0 +1,4 @@
+node_modules/
+.agent-result.json
+.references/
+.env

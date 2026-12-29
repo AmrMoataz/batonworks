@@ -1,0 +1,5 @@
+* text=auto eol=lf
+*.png binary
+*.wasm binary
+design/player/dotlottie-web.js -diff linguist-vendored
+design/player/react.js -diff linguist-vendored

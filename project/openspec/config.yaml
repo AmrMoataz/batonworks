@@ -1,0 +1,5 @@
+schema: spec-driven
+
+context: |
+  How the product is built is in product/architecture.md. See AGENTS.md.
+  Every state of a page in a spec has its own screen in design/<feature>/.

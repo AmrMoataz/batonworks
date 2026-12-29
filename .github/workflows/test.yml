@@ -1,0 +1,60 @@
+name: Test
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  tools:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - run: node --test "tools/*.test.js"
+  dashboard:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: dashboard
+    steps:
+      - uses: actions/checkout@v7
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm test
+      - run: npm run typecheck
+
+  # The real installer on a clean computer. It gets the files of exactly this version, so this only runs for what is on GitHub itself.
+  install:
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    env:
+      BATON_VERSION: ${{ github.event.pull_request.head.sha || github.sha }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install on Windows, with the PowerShell every Windows has
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: |
+          Get-Content install.ps1 -Raw | Invoke-Expression
+          baton
+          if ($LASTEXITCODE) { exit 1 }
+      - name: Install on a Mac or Linux
+        if: runner.os != 'Windows'
+        run: |
+          sh install.sh
+          "$HOME/.local/bin/baton"
+      - name: A new window finds it, and it makes a project
+        shell: bash
+        run: |
+          git config --global user.name Test && git config --global user.email test@example.invalid
+          [ "$RUNNER_OS" = Windows ] && export PATH="$PATH:$(cygpath "$(powershell -c "[Environment]::GetEnvironmentVariable('Path','User') -split ';' | Select-String '\.baton'")")"
+          [ "$RUNNER_OS" = Windows ] || export PATH="$HOME/.local/bin:$PATH"
+          printf 'A small shop where neighbours lend each other tools. People look for a tool, ask for it and bring it back. It is only a test.\n' > brief.md
+          baton create "$RUNNER_TEMP/Tool Shop" --name "Tool Shop" --brief brief.md
+          cd "$RUNNER_TEMP/Tool Shop" && baton codes --check && test -f .agents/skills/write-spec/SKILL.md && test -z "$(git status --porcelain)"

@@ -1,0 +1,9 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  // Only for the automatic jobs: agent.yml puts this file in place. On your own computer, your own settings count.
+  // The automatic jobs have nobody to answer a question. They can read the web, because every product uses other tools and services.
+  "permissions": [
+    { "action": "question", "resource": "*", "effect": "deny" },
+    { "action": "shell", "resource": "git push *", "effect": "deny" }
+  ]
+}
