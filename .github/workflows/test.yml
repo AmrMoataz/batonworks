@@ -49,12 +49,26 @@ jobs:
         run: |
           sh install.sh
           "$HOME/.local/bin/baton"
-      - name: A new window finds it, and it makes a project
+      - name: What a new window has on Windows
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: |
+          $saved = [Environment]::GetEnvironmentVariable('Path', 'User')
+          "Saved for new windows: $saved"
+          $env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + $saved
+          (Get-Command baton).Source
+          Split-Path (Get-Command baton).Source | Out-File $env:GITHUB_PATH -Append -Encoding utf8
+      - name: What a new window has on a Mac or Linux
+        if: runner.os != 'Windows'
+        run: |
+          grep -h local/bin ~/.zshrc ~/.bashrc 2>/dev/null || echo "It was in the PATH already"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - name: It makes a project
         shell: bash
         run: |
           git config --global user.name Test && git config --global user.email test@example.invalid
-          [ "$RUNNER_OS" = Windows ] && export PATH="$PATH:$(cygpath "$(powershell -c "[Environment]::GetEnvironmentVariable('Path','User') -split ';' | Select-String '\.baton'")")"
-          [ "$RUNNER_OS" = Windows ] || export PATH="$HOME/.local/bin:$PATH"
           printf 'A small shop where neighbours lend each other tools. People look for a tool, ask for it and bring it back. It is only a test.\n' > brief.md
           baton create "$RUNNER_TEMP/Tool Shop" --name "Tool Shop" --brief brief.md
-          cd "$RUNNER_TEMP/Tool Shop" && baton codes --check && test -f .agents/skills/write-spec/SKILL.md && test -z "$(git status --porcelain)"
+          cd "$RUNNER_TEMP/Tool Shop"
+          baton codes --check
+          test -f .agents/skills/write-spec/SKILL.md && test -z "$(git status --porcelain)"
